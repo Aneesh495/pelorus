@@ -12,23 +12,38 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [macos-14, ubuntu-22.04]
+        os: [macos-15, ubuntu-24.04]
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Setup Odin Compiler (macOS)
-        if: runner.os == 'macOS'
+      - name: Install pinned Odin release
+        shell: bash
         run: |
-          brew install odin
-
-      - name: Setup Odin Compiler (Ubuntu)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update && sudo apt-get install -y clang llvm
-          git clone https://github.com/odin-lang/Odin /tmp/odin
-          cd /tmp/odin && make && sudo cp odin /usr/local/bin/
+          set -euo pipefail
+          version=dev-2026-12
+          case "$RUNNER_OS/$RUNNER_ARCH" in
+            macOS/ARM64)
+              platform=macos-arm64
+              digest=bb143e9cfcab34212fe431d40d8b728d75e6d1fd6491d7c0fa91cf97e07ec1fe
+              ;;
+            Linux/X64)
+              platform=linux-amd64
+              digest=ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+              ;;
+            *) echo "Unsupported Odin runner: $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          archive="odin-$platform-$version.tar.gz"
+          mkdir -p "$RUNNER_TEMP/odin"
+          cd "$RUNNER_TEMP/odin"
+          curl --fail --silent --show-error --location --retry 3 -O \
+            "https://github.com/odin-lang/Odin/releases/download/$version/$archive"
+          printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
+          tar -xzf "$archive"
+          odin="$(find "$PWD" -type f -name odin -print | head -n 1)"
+          test -x "$odin"
+          dirname "$odin" >> "$GITHUB_PATH"
 
       - name: Verify Odin Toolchain
         run: |
@@ -44,7 +59,9 @@ jobs:
           mkdir -p bin lib
           odin build src -out:bin/pelorus
           odin build bench -out:bin/pelorus_bench
-          odin build src/c_api -build-mode:shared -out:lib/libpelorus.dylib
+          suffix=so
+          if [ "$RUNNER_OS" = macOS ]; then suffix=dylib; fi
+          odin build src/c_api -build-mode:shared -out:"lib/libpelorus.$suffix"
 
       - name: Execute Micro and Macro Benchmarks
         run: |
