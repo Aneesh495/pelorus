@@ -31,7 +31,7 @@ class SyntheticDataset:
         total_scans = int(self.duration * self.scan_rate)
 
         # 1. IMU stream
-        imu_timestamps = np.linspace(0.0, self.duration, total_imu_steps)
+        imu_timestamps = np.arange(total_imu_steps, dtype=np.float64) * self.dt_imu
         imu_accels = np.zeros((total_imu_steps, 3), dtype=np.float32)
         imu_gyros = np.zeros((total_imu_steps, 3), dtype=np.float32)
 
@@ -45,7 +45,7 @@ class SyntheticDataset:
         imu_gyros += np.random.normal(0, 0.005, imu_gyros.shape).astype(np.float32)
 
         # 2. Ground truth poses
-        scan_timestamps = np.linspace(0.0, self.duration, total_scans)
+        scan_timestamps = np.arange(total_scans, dtype=np.float64) * self.dt_scan
         gt_positions = np.zeros((total_scans, 3), dtype=np.float32)
         gt_quaternions = np.zeros((total_scans, 4), dtype=np.float32)
 
