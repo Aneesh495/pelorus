@@ -4,6 +4,7 @@ Implements Horn/Umeyama closed-form rigid alignment and SE(3) error statistics.
 """
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 import numpy as np
 
@@ -93,6 +94,9 @@ def evaluate_rpe(
     """
     Compute Relative Pose Error (RPE) drift per delta_frames interval.
     """
+    if (isinstance(delta_frames, (bool, np.bool_))
+            or not isinstance(delta_frames, Integral) or delta_frames < 1):
+        raise ValueError("Relative delta frames must be a positive integer.")
     n = min(len(estimated_traj), len(ground_truth_traj))
     if n <= delta_frames:
         raise ValueError("Trajectory shorter than relative delta frames.")
