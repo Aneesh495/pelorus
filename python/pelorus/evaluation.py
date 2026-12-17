@@ -20,12 +20,19 @@ class TrajectoryMetrics:
     error_values: np.ndarray
 
 
+def _require_xyz(positions: np.ndarray, name: str) -> None:
+    if positions.ndim != 2 or positions.shape[1] != 3:
+        raise ValueError(f"{name} must have shape (N, 3).")
+
+
 def align_umeyama(model: np.ndarray, data: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
     """
     Compute rigid transformation [R, t, s] aligning data to model using Umeyama algorithm.
     model, data: arrays of shape (N, 3).
     Returns R (3, 3), t (3,), scale (float).
     """
+    _require_xyz(model, "Model positions")
+    _require_xyz(data, "Data positions")
     n = model.shape[0]
     if n != data.shape[0] or n < 3:
         raise ValueError("Umeyama alignment requires at least 3 corresponding points.")
@@ -63,7 +70,11 @@ def evaluate_ate(
     Compute Absolute Trajectory Error (ATE) between estimated and ground truth positions.
     Positions are arrays of shape (N, 3).
     """
+    _require_xyz(estimated_traj, "Estimated trajectory")
+    _require_xyz(ground_truth_traj, "Ground truth trajectory")
     n = min(len(estimated_traj), len(ground_truth_traj))
+    if n == 0:
+        raise ValueError("ATE requires at least one corresponding point.")
     est = estimated_traj[:n]
     gt = ground_truth_traj[:n]
 
@@ -97,6 +108,8 @@ def evaluate_rpe(
     if (isinstance(delta_frames, (bool, np.bool_))
             or not isinstance(delta_frames, Integral) or delta_frames < 1):
         raise ValueError("Relative delta frames must be a positive integer.")
+    _require_xyz(estimated_traj, "Estimated trajectory")
+    _require_xyz(ground_truth_traj, "Ground truth trajectory")
     n = min(len(estimated_traj), len(ground_truth_traj))
     if n <= delta_frames:
         raise ValueError("Trajectory shorter than relative delta frames.")
