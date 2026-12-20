@@ -18,6 +18,25 @@ class RelativeErrorTests(unittest.TestCase):
         result = evaluate_rpe(truth * 2, truth, np.int64(2))
         np.testing.assert_equal(result.error_values, [2.])
 
+    def test_batched_errors_match_scalar_reference_on_matching_prefix(self):
+        rng = np.random.default_rng(580)
+        estimate = rng.normal(size=(30, 6))[::2, ::2]
+        truth = rng.normal(size=(19, 3))
+        n = len(estimate)
+        for step in (1, 5, np.uint64(n - 1)):
+            with self.subTest(step=step):
+                ref = np.array([
+                    np.linalg.norm(
+                        (estimate[i + int(step)] - estimate[i])
+                        - (truth[i + int(step)] - truth[i])
+                    )
+                    for i in range(n - int(step))
+                ])
+                result = evaluate_rpe(estimate, truth, step)
+                np.testing.assert_allclose(result.error_values, ref)
+                self.assertAlmostEqual(result.rmse, np.sqrt(np.mean(ref ** 2)))
+
+
 class AbsoluteErrorTests(unittest.TestCase):
     def test_no_corresponding_points_reports_clear_error_without_alignment(self):
         empty = np.empty((0, 3))

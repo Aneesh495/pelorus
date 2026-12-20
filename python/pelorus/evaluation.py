@@ -114,14 +114,11 @@ def evaluate_rpe(
     if n <= delta_frames:
         raise ValueError("Trajectory shorter than relative delta frames.")
 
-    errors = []
-    for i in range(n - delta_frames):
-        delta_est = estimated_traj[i + delta_frames] - estimated_traj[i]
-        delta_gt = ground_truth_traj[i + delta_frames] - ground_truth_traj[i]
-        err = np.linalg.norm(delta_est - delta_gt)
-        errors.append(err)
+    step = int(delta_frames)
+    delta_est = estimated_traj[step:n] - estimated_traj[:n - step]
+    delta_gt = ground_truth_traj[step:n] - ground_truth_traj[:n - step]
+    arr = np.linalg.norm(delta_est - delta_gt, axis=1)
 
-    arr = np.array(errors)
     return TrajectoryMetrics(
         rmse=float(np.sqrt(np.mean(arr ** 2))),
         mean=float(np.mean(arr)),
