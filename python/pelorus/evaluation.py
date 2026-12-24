@@ -25,6 +25,17 @@ def _require_xyz(positions: np.ndarray, name: str) -> None:
         raise ValueError(f"{name} must have shape (N, 3).")
 
 
+def _finite_float_xyz(positions: np.ndarray, name: str) -> np.ndarray:
+    # Subtracting integer positions before converting can wrap, even for
+    # small coordinates. Metrics use floating-point real coordinates.
+    if positions.dtype.kind not in "iuf":
+        raise ValueError(f"{name} must contain real numeric coordinates.")
+    result = positions.astype(np.float64, copy=False)
+    if not np.isfinite(result).all():
+        raise ValueError(f"{name} must contain finite coordinates.")
+    return result
+
+
 def align_umeyama(model: np.ndarray, data: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
     """
     Compute rigid transformation [R, t, s] aligning data to model using Umeyama algorithm.
@@ -36,6 +47,9 @@ def align_umeyama(model: np.ndarray, data: np.ndarray) -> Tuple[np.ndarray, np.n
     n = model.shape[0]
     if n != data.shape[0] or n < 3:
         raise ValueError("Umeyama alignment requires at least 3 corresponding points.")
+
+    model = _finite_float_xyz(model, "Model positions")
+    data = _finite_float_xyz(data, "Data positions")
 
     mu_m = np.mean(model, axis=0)
     mu_d = np.mean(data, axis=0)
@@ -75,8 +89,8 @@ def evaluate_ate(
     n = min(len(estimated_traj), len(ground_truth_traj))
     if n == 0:
         raise ValueError("ATE requires at least one corresponding point.")
-    est = estimated_traj[:n]
-    gt = ground_truth_traj[:n]
+    est = _finite_float_xyz(estimated_traj[:n], "Estimated trajectory")
+    gt = _finite_float_xyz(ground_truth_traj[:n], "Ground truth trajectory")
 
     if align:
         R, t, _ = align_umeyama(gt, est)
@@ -115,8 +129,10 @@ def evaluate_rpe(
         raise ValueError("Trajectory shorter than relative delta frames.")
 
     step = int(delta_frames)
-    delta_est = estimated_traj[step:n] - estimated_traj[:n - step]
-    delta_gt = ground_truth_traj[step:n] - ground_truth_traj[:n - step]
+    est = _finite_float_xyz(estimated_traj[:n], "Estimated trajectory")
+    gt = _finite_float_xyz(ground_truth_traj[:n], "Ground truth trajectory")
+    delta_est = est[step:] - est[:-step]
+    delta_gt = gt[step:] - gt[:-step]
     arr = np.linalg.norm(delta_est - delta_gt, axis=1)
 
     return TrajectoryMetrics(

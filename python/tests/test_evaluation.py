@@ -57,3 +57,37 @@ class AbsoluteErrorTests(unittest.TestCase):
         truth = np.array([[0., 0., 0.], [1., 0., 0.]])
         estimate = np.array([[0., 0., 0.], [3., 0., 0.], [100., 0., 0.]])
         np.testing.assert_equal(evaluate_ate(estimate, truth, align=False).error_values, [0., 2.])
+
+    def test_integer_positions_are_not_subtracted_in_integer_dtype(self):
+        for dtype in (np.uint8, np.int8):
+            with self.subTest(dtype=dtype):
+                truth = np.array([[100, 0, 0], [0, 0, 0]], dtype=dtype)
+                estimate = np.array([[0, 0, 0], [100, 0, 0]], dtype=dtype)
+                np.testing.assert_allclose(evaluate_ate(estimate, truth, align=False).error_values, [100., 100.])
+                np.testing.assert_allclose(evaluate_rpe(estimate, truth).error_values, [200.])
+
+    def test_non_finite_paired_coordinates_are_rejected(self):
+        truth = np.zeros((3, 3))
+        estimate = truth.copy()
+        estimate[1, 0] = float("nan")
+        for f in (evaluate_ate, evaluate_rpe):
+            with self.subTest(f=f.__name__):
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    if f is evaluate_ate:
+                        f(estimate, truth, align=False)
+                    else:
+                        f(estimate, truth)
+
+    def test_non_finite_unpaired_suffix_does_not_change_prefix(self):
+        truth = np.array([[0., 0., 0.], [1., 0., 0.]])
+        estimate = np.vstack((truth, [np.inf, 0., 0.]))
+        np.testing.assert_equal(evaluate_ate(estimate, truth, align=False).error_values, [0., 0.])
+        np.testing.assert_equal(evaluate_rpe(estimate, truth).error_values, [0.])
+
+    def test_alignment_rejects_non_finite_coordinates_before_svd(self):
+        from pelorus import align_umeyama
+        model = np.eye(3)
+        data = model.copy()
+        data[0, 1] = float("inf")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            align_umeyama(model, data)
